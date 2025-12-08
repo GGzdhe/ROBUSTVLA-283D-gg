@@ -578,14 +578,14 @@ _CONFIGS = [
                 local_files_only=True,  # Set to True for local-only datasets.
                 prompt_from_task=True,
                 
-                enable_prompt_augmentation=False,
+                enable_prompt_augmentation=True,
                 prompt_augmentation_dir="./prompts",
-                prompt_augmentation_prob=0.3,
+                prompt_augmentation_prob=0.3,# 0.0-1.0之间，表示每个样本进行prompt增强的概率    
             ),
         ),
         # weight_loader=weight_loaders.CheckpointWeightLoader("s3://openpi-assets/checkpoints/pi0_base/params"),
         weight_loader=weight_loaders.CheckpointWeightLoader("/mnt/gaoge/RobustVLA-283D/openpi/checkpoint/pi0_base/params"),
-        num_train_steps=13_000,
+        num_train_steps=30_000,
         batch_size=32,
         keep_period=1000,
         # The freeze filter defines which parameters should be frozen during training.
@@ -596,11 +596,89 @@ _CONFIGS = [
             paligemma_variant="gemma_2b_lora", action_expert_variant="gemma_300m"
         ).get_freeze_filter(),
         # Turn off EMA for LoRA finetuning.
-        ema_decay=None,
+        ema_decay=None, # None 是关闭 ema_decay，作用是让模型参数在训练过程中不进行指数移动平均更新，从而保持参数的即时状态，有助于模型更快适应新数据分布。如果打开EMA，模型参数会平滑更新，可能导致适应新数据的速度变慢，好处是可以减少过拟合。
         
         # UCB增强平衡配置 - 应用于总loss
+        # UCB是
         enable_ucb_balancing=True,
         ucb_visual_adv_only=True,  # UCB应用于input loss
+        ucb_exploration_coeff=1.0,
+        ucb_window_size=100,
+        ucb_ema_decay=0.9,
+        ucb_min_samples=10,
+        language_augmentation_dir="./prompts",
+    ),
+
+    # Clean version of the above config without UCB / robust augmentation,
+    # initialized from the same base checkpoint.
+    TrainConfig(
+        name="pi0_libero_hlora_lfull_finetune_clean",
+        model=pi0.Pi0Config(
+            paligemma_variant="gemma_2b_lora",
+            action_expert_variant="gemma_300m",
+            adv_training_action=False,
+            adv_training_image=False,
+        ),
+        data=LeRobotLiberoDataConfig(
+            repo_id="/mnt/gaoge/RobustVLA-283D/openpi/datasets/libero_lerobot/libero",
+            base_config=DataConfig(
+                local_files_only=True,
+                prompt_from_task=True,
+                enable_prompt_augmentation=False,
+                prompt_augmentation_dir="./prompts",
+                prompt_augmentation_prob=0.3,
+            ),
+        ),
+        weight_loader=weight_loaders.CheckpointWeightLoader(
+            "/mnt/gaoge/RobustVLA-283D/openpi/checkpoint/pi0_base/params"
+        ),
+        num_train_steps=30_000,
+        batch_size=32,
+        keep_period=1000,
+        freeze_filter=pi0.Pi0Config(
+            paligemma_variant="gemma_2b_lora", action_expert_variant="gemma_300m"
+        ).get_freeze_filter(),
+        ema_decay=None,
+        enable_ucb_balancing=False,
+        ucb_visual_adv_only=False,
+    ),
+
+        TrainConfig(
+        name="pi0_libero_hlora_lfull_finetune_out_only",
+        # 只做动作输出干扰（out）：动作鲁棒训练打开，图像鲁棒训练关闭
+        model=pi0.Pi0Config(
+            paligemma_variant="gemma_2b_lora",
+            action_expert_variant="gemma_300m",
+            adv_training_action=True,
+            adv_training_image=False,
+        ),
+        data=LeRobotLiberoDataConfig(
+            repo_id="/mnt/gaoge/RobustVLA-283D/openpi/datasets/libero_lerobot/libero",
+            base_config=DataConfig(
+                local_files_only=True,
+                prompt_from_task=True,
+                enable_prompt_augmentation=False,
+                prompt_augmentation_dir="./prompts",
+                prompt_augmentation_prob=0.3,
+            ),
+        ),
+        # 初始化权重仍然来自同一个 base checkpoint，保证可比性
+        weight_loader=weight_loaders.CheckpointWeightLoader(
+            "/mnt/gaoge/RobustVLA-283D/openpi/checkpoint/pi0_base/params"
+        ),
+        num_train_steps=30_000,
+        batch_size=32,
+        keep_period=2000,
+        # 半 LoRA 半 full：和你 hlora_lfull 的设置保持一致
+        freeze_filter=pi0.Pi0Config(
+            paligemma_variant="gemma_2b_lora", action_expert_variant="gemma_300m"
+        ).get_freeze_filter(),
+        ema_decay=None,
+
+        # UCB 这边，如果你希望“只对动作扰动相关 loss 做 UCB”，
+        # 可以暂时关闭（更纯净），或保留与原配置一致。这里给一个动作-only 的版本：
+        enable_ucb_balancing=True,
+        ucb_visual_adv_only=False,  # 让 UCB 作用在总 loss（包含动作扰动相关部分）
         ucb_exploration_coeff=1.0,
         ucb_window_size=100,
         ucb_ema_decay=0.9,

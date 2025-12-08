@@ -527,6 +527,7 @@ class Pi0(_model.BaseModel):
             # Action adversarial training
             # 如果启用动作方向的对抗训练，则在动作空间上执行 PGD
             if self.config.adv_training_action:
+                print("[Pi0 debug] enter adv_action branch")
                 adv_loss_action, adv_metrics, eta = self._compute_adversarial_action_loss(
                     observation, time_expanded, noise, actions, time, jax.random.fold_in(adv_rng, 0)
                 )
@@ -537,6 +538,7 @@ class Pi0(_model.BaseModel):
             # Image adversarial training
             # 如果启用图像方向的对抗训练，则在像素空间上执行 PGD
             if self.config.adv_training_image:
+                print("[Pi0 debug] enter adv_image branch")
                 adv_loss_image, img_metrics = self._compute_adversarial_image_loss(
                     observation, x_t, u_t, time, jax.random.fold_in(adv_rng, 1)
                 )

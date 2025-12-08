@@ -133,6 +133,7 @@ def init_train_state(
         # initialize the model (and its parameters).
         model = config.model.create(model_rng)
 
+
         # Merge the partial params into the model.
         if partial_params is not None:
             graphdef, state = nnx.split(model)
@@ -255,6 +256,19 @@ def setup_memory_optimization():
 
 
 def main(config: _config.TrainConfig):
+
+    # === 调试：确认当前使用的 TrainConfig 和 Pi0Config ===
+    from openpi.models.pi0 import Pi0Config
+
+    print("=== TrainConfig debug ===")
+    print("config.name:", config.name)
+    print("exp_name   :", config.exp_name)
+    print("model type :", type(config.model))
+    if isinstance(config.model, Pi0Config):
+        print("adv_training_action:", config.model.adv_training_action)
+        print("adv_training_image:", config.model.adv_training_image)
+    print("=================================")
+
 
     if config.fsdp_devices != 1:
         setup_memory_optimization()
